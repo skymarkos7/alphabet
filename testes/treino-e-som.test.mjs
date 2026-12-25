@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { amostrasDoClique, amostrasDosPontinhos } from '../src/clique.js';
 import { analisar } from '../src/gravacao.js';
+import { Som } from '../src/som.js';
 import { dificeis, dificuldade, fecharRodada, novoHistorico, registrar, sortear } from '../src/treino.js';
 
 const semente = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -52,4 +53,22 @@ test('cliques: curtos, sem estourar e nenhum igual ao outro', () => {
     assert.ok(Math.abs(x.at(-1)) < 0.01);
   }
   assert.ok(pico(sobe) < pico(a));
+});
+
+test('aberto do disco: cada tecla toca o seu mp3 uma vez, mesmo antes de o som ficar pronto', async () => {
+  const tocados = [];
+  globalThis.location = { protocol: 'file:' };
+  globalThis.Audio = class {
+    constructor(src) { this.src = src; }
+    play() { tocados.push(this.src); return Promise.resolve(); }
+    pause() {}
+  };
+  const som = new Som();
+  const espera = ms => new Promise(ok => { setTimeout(ok, ms); });
+  som.letra('A');
+  await espera(20);
+  som.letra('W');
+  await espera(20);
+  assert.deepEqual(tocados, ['song/a.mp3', 'song/w.mp3']);
+  assert.ok(som.elemento.volume > 0 && som.elemento.volume <= 1 && som.elemento.currentTime > 0.1); // pula o silêncio do começo
 });

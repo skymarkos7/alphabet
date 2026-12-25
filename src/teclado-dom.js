@@ -28,6 +28,13 @@ function caixa(classe, x, y, w, h, z, estilo) {
   return el('i', { class: classe, estilo: { left: px(x), top: px(y), width: px(w), height: px(h), transform: `translateZ(${px(z)})`, ...estilo } });
 }
 
+/** Parede em pé sobre o plano das teclas, do ponto p ao ponto q, entre as alturas z0 e z1. */
+function parede(p, q, z0, z1, background, estilo) {
+  const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+  const transform = `translate3d(${px(p[0])}, ${px(p[1])}, ${px(z1)}) rotateZ(${Math.atan2(dy, dx).toFixed(4)}rad) rotateX(-90deg)`;
+  return el('i', { class: 'parede', estilo: { width: px(Math.hypot(dx, dy) + 0.01), height: px(z1 - z0), background, transform, ...estilo } });
+}
+
 export class TecladoDom {
   constructor(mundo, { cores, volumes, aoVolume }) {
     Object.assign(this, { mundo, cores, volumes, aoVolume });
@@ -110,19 +117,10 @@ export class TecladoDom {
     const { d, m, cores } = this;
     const zs = v => v + d.altura / 2; // z do mundo -> y do plano
     const xs = -m.lado;
-    this.plano.append(caixa('sombra', xs - 0.1, zs(m.tras) + 0.3, m.largura + 0.5, m.frente - m.tras + 0.2, m.chao));
-    for (let k = 0; k <= 14; k++) {
-      const y = m.chao + (m.borda - m.chao) * k / 14;
-      this.plano.append(caixa('chassi', xs, zs(m.tras), m.largura, m.frente - m.tras, y, { background: escurecer(cores.corpo, 0.55 + k * 0.03) }));
-    }
+    this.plano.append(caixa('sombra', xs + 0.3, zs(m.tras) + 0.7, m.largura - 0.1, m.frente - m.tras - 0.6, m.chao));
+    this.plano.append(...this.corpo(xs, zs));
     const poco = 0.05;
     this.plano.append(caixa('poco', -poco, zs(m.divisa) + 0.04, d.largura + poco * 2, d.altura / 2 - m.divisa + poco - 0.04, m.borda + 0.005));
-    const degraus = 14;
-    for (let k = 1; k <= degraus; k++) {
-      const y = m.borda + (m.topoTras - m.borda) * k / degraus;
-      const z = y <= m.degrau ? m.divisa : m.divisa - (y - m.degrau) / Math.tan(m.inclina);
-      this.plano.append(caixa('degrau', xs + 0.12, zs(m.tras), m.largura - 0.24, Math.max(0.05, z - m.tras), y, { background: escurecer(cores.corpo, 0.62 + 0.3 * k / degraus) }));
-    }
     for (const t of d.teclas) this.plano.append(this.tampa(t));
 
     // face inclinada: visor, nome e botões
@@ -141,6 +139,30 @@ export class TecladoDom {
     }
     if (m.botoes.length) this.face.append(el('i', { class: 'gravado marca', estilo: { left: px(m.largura / 2 + m.painelX - 1.4), top: px(m.fundo / 2 + 0.68), width: px(2.8) } }, 'alphabet'));
     this.mostrados = null;
+  }
+
+  /** Tampo, paredes e a cunha do visor. Os cantos da frente são três faces cada, que já passam por redondos. */
+  corpo(xs, zs) {
+    const { m, cores } = this;
+    const cor = k => escurecer(cores.corpo, k);
+    const [x0, x1, y0, y1, r] = [xs, xs + m.largura, zs(m.tras), zs(m.frente), 0.46];
+    const quina = (cx, de) => [0, 1, 2, 3].map(k => [cx + Math.cos(de - k * Math.PI / 6) * r, y1 - r + Math.sin(de - k * Math.PI / 6) * r]);
+    const contorno = [[x0, y0], ...quina(x0 + r, Math.PI), ...quina(x1 - r, Math.PI / 2), [x1, y0]];
+    const lados = contorno.slice(1).map((q, i) => {
+      const p = contorno[i];
+      const paraDireita = (p[1] - q[1]) / Math.hypot(q[0] - p[0], q[1] - p[1]); // a luz vem da esquerda
+      return parede(p, q, m.chao, m.borda, cor(0.68 - 0.17 * paraDireita));
+    });
+    const [e, f, divisa] = [x0 + 0.12, x1 - 0.12, zs(m.divisa)];
+    const corte = (m.topoTras - m.degrau) / (m.topoTras - m.borda) * 100;
+    const cunha = { clipPath: `polygon(0 0, 100% ${corte.toFixed(1)}%, 100% 100%, 0 100%)` };
+    return [
+      ...lados,
+      caixa('chassi', x0, y0, m.largura, y1 - y0, m.borda, { background: cor(0.97) }),
+      parede([e, y0], [e, divisa], m.borda, m.topoTras, cor(0.85), cunha),
+      parede([f, y0], [f, divisa], m.borda, m.topoTras, cor(0.5), cunha),
+      parede([e, divisa], [f, divisa], m.borda, m.degrau, cor(0.7)),
+    ];
   }
 
   tampa(t) {

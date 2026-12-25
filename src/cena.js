@@ -59,7 +59,7 @@ export class Cena {
     this.cena.add(g);
     const c = this.luz.shadow.camera;
     const raio = Math.max(m.largura, m.frente - m.tras) / 2 + 1.6;
-    const cabo = m.cheio ? 3.5 : 0; // a sombra acompanha o cabo para a direita
+    const cabo = m.cheio ? 6.5 : 0; // a sombra acompanha o cabo para a direita
     Object.assign(c, { left: -raio - cabo, right: raio, top: raio + cabo, bottom: -raio, near: 2, far: 46 });
     c.updateProjectionMatrix();
     const meio = (m.frente + m.tras) / 2;
@@ -279,7 +279,8 @@ export class Cena {
     for (let i = 0; i <= voltas * passos; i++) {
       const f = i / passos, a = f * Math.PI * 2;
       const abre = Math.min(1, f / 1.4);
-      pontos.push(new Vector3(x0 + 0.95 + f * 0.155, y0 + r * abre * (1 - Math.cos(a)) * 0.95 - 0.12 * abre, m.tras - 1.05 + r * abre * Math.sin(a) + Math.sin(f * 0.09) * 0.32));
+      const s = f * 0.155; // quanto já andou para a direita, em u
+      pontos.push(new Vector3(x0 + 0.95 + s, y0 + r * abre * (1 - Math.cos(a)) * 0.95 - 0.12 * abre, m.tras - 1.05 + r * abre * Math.sin(a) + Math.sin(f * 0.09) * 0.2 + s * 0.17 + s * s * 0.006)); // vem para a frente, longe do menu
     }
     const mesh = new Mesh(new TubeGeometry(new CatmullRomCurve3(pontos), pontos.length * 2, 0.062, 7), new MeshStandardMaterial({ color: cores['f-eh'], roughness: 0.5 }));
     mesh.castShadow = mesh.receiveShadow = true;

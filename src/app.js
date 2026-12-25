@@ -211,9 +211,10 @@ if (!guardado.fisico) detectar().then(qual => { if (qual !== fisico) trocarFisic
 
 // O 3D vem depois, por cima do teclado em CSS que já está funcionando. Se não vier, nada se perde.
 addEventListener('load', () => {
-  const teste = document.createElement('canvas');
-  if (!globalThis.WebGL2RenderingContext || !teste.getContext('webgl2')) { setTimeout(ola, 500); return; }
-  teste.getContext('webgl2').getExtension('WEBGL_lose_context')?.loseContext();
+  // 3D feito pelo processador se arrasta: nesse caso o CSS é melhor
+  const gl = globalThis.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) { setTimeout(ola, 500); return; }
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
   const s = el('script', { src: 'js/cena.js' });
   s.onload = async () => {
     try {

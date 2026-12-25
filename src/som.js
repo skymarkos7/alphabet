@@ -19,7 +19,8 @@ export class Som {
     this.vozes = new Map(); // letra -> { buffer, inicio, fim, ganho }
     this.elementos = new Map(); // plano B: <audio>, para file:// e navegador sem WebAudio
     this.contexto = null;
-    this.preparando = this.preparar();
+    // o null vem num then: aberto do disco, preparar() termina antes de esta linha guardar a promessa
+    this.preparando = this.preparar().then(() => { this.preparando = null; });
     globalThis.speechSynthesis?.getVoices(); // o Chrome só carrega a lista depois do primeiro pedido
   }
 
@@ -40,7 +41,6 @@ export class Som {
       }));
     }
     for (const letra of ALFABETO) if (!this.vozes.has(letra)) this.elementos.set(letra, criarElemento(letra));
-    this.preparando = null;
   }
 
   /** Precisa ser chamado dentro de um gesto (tecla, clique ou toque): é quando o navegador libera o som. */
