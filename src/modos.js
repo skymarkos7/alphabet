@@ -67,9 +67,9 @@ function soletrar(ap) {
   };
   const ouvir = () => { if (!ap.som.palavra(atual().palavra)) ap.recado(SEM_VOZ); };
   const botoes = () => ap.controles([
-    { texto: 'Ouvir a palavra', acao: ouvir },
-    { texto: aVista ? 'Esconder a palavra' : 'Mostrar a palavra', acao: () => { aVista = !aVista; botoes(); pintar(); } },
-    { texto: 'Outra palavra', acao: () => { vez++; nova(); } },
+    { texto: 'Ouvir', resto: ' a palavra', acao: ouvir },
+    { texto: aVista ? 'Esconder' : 'Mostrar', resto: ' a palavra', acao: () => { aVista = !aVista; botoes(); pintar(); } },
+    { texto: 'Outra', resto: ' palavra', acao: () => { vez++; nova(); } },
   ]);
   const pedir = () => ap.recado('Soletre ', aVista ? forte(atual().palavra) : 'em inglês', ` (${atual().traducao}). Aperte uma letra de cada vez.`);
   const nova = () => {
@@ -107,7 +107,7 @@ function soletrar(ap) {
         else ap.recado(forte(letra), `, ${LETRAS[letra].leitura}. `, `Faltam ${atual().palavra.length - feitas.length}.`.replace('Faltam 1', 'Falta 1'));
       } else {
         erros++;
-        if (erros > 1) ap.levantar({ [`Key${certa}`]: 0.34 });
+        if (erros > 1) ap.levantar({ [`Key${certa}`]: 0.5 });
         ap.recado('Essa foi ', forte(letra), `, ${LETRAS[letra].leitura}. `, erros > 1 ? 'A certa é a que levantou.' : 'Tente outra.');
       }
     },
@@ -142,9 +142,9 @@ function ditado(ap) {
     ap.guardar();
     const piores = dificeis(h);
     const anteriores = h.rodadas.slice(-6, -1);
-    ap.visor({ grande: String(certas % 10 === 0 && certas ? 1 : certas), ...(certas === 10 ? { aviso: ['10 de 10'] } : { cima: `de ${RODADA} certas` }), baixo: piores.join(' ') });
+    ap.visor(certas === RODADA ? { aviso: [`${RODADA} de ${RODADA}`, 'sem erro'] } : { grande: String(certas), cima: `de ${RODADA}`, baixo: piores.join(' ') });
     // o teclado vira o gráfico: quanto mais alta a tecla, mais você erra a letra
-    ap.levantar(Object.fromEntries(piores.map(l => [`Key${l}`, 0.16 + 0.42 * dificuldade(h, l)])));
+    ap.levantar(Object.fromEntries(piores.map(l => [`Key${l}`, 0.22 + 0.5 * dificuldade(h, l)])));
     ap.recado(`Você acertou ${certas} de ${RODADA}. `,
       piores.length ? 'As teclas levantadas são as suas mais difíceis e vão voltar mais. ' : 'Nenhuma letra difícil no momento. ',
       anteriores.length ? `Rodadas anteriores: ${anteriores.join(', ')}.` : '');
@@ -172,7 +172,7 @@ function ditado(ap) {
         const era = alvo;
         ap.visor({ ...ficha(era), canto: placar(), baixo: `não ${letra}` });
         ap.recado('Você apertou ', forte(letra), `, ${LETRAS[letra].leitura}. Era `, forte(era), `, ${LETRAS[era].leitura}. Compare as duas.`);
-        ap.levantar({ [`Key${era}`]: 0.34 });
+        ap.levantar({ [`Key${era}`]: 0.5 });
         ap.som.letra(letra);
         await ap.espera(1000);
         ap.demonstrar(era);

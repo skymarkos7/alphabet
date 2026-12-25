@@ -28,7 +28,7 @@ const volumes = { voz: guardado.voz ?? 0.9, clique: guardado.clique ?? 0.5 };
 const som = new Som(volumes);
 const dom = new TecladoDom($('.mundo'), { cores, volumes: { ...volumes }, aoVolume: mudarVolume });
 let cena = null, d, m, porId, fisico = guardado.fisico ?? (/^pt/i.test(navigator.language) ? 'abnt2' : 'us');
-let estadoVisor = {}, modo;
+let estadoVisor = {}, modo, usou = false;
 
 function mudarVolume(id, valor) {
   guardado[id] = valor;
@@ -42,6 +42,7 @@ function mudarVolume(id, valor) {
 // ---------- entrada ----------
 const entrada = new Entrada({
   aoDescer(id, info) {
+    if (info.fonte !== 'demo') usou = true;
     const t = porId.get(id);
     dom.apertar(id, true);
     cena?.apertar(id, true);
@@ -86,7 +87,7 @@ function trocarFisico(qual) {
   encaixar();
 }
 
-const POSE = { abnt2: [0.87, -0.12], us: [0.87, -0.12], letras: [1.02, 0], abc: [1.13, 0] };
+const POSE = { abnt2: [0.87, -0.12], us: [0.87, -0.12], letras: [1.11, 0], abc: [1.19, 0] };
 const olho = { elevacao: 0.52, giro: -0.62 };
 let mouse = [0, 0], quadro = 0, antes = 0;
 if (calmo) [olho.elevacao, olho.giro] = POSE.us;
@@ -94,10 +95,10 @@ if (calmo) [olho.elevacao, olho.giro] = POSE.us;
 function enquadrarAgora() {
   const w = mesa.clientWidth, h = mesa.clientHeight;
   const r = palco.getBoundingClientRect(), base = mesa.getBoundingClientRect();
-  const folga = w < 600 ? 5 : 20;
+  const folga = w < 600 ? 2 : 20;
   const camera = enquadrar({
     w, h, pontos: cantos(m), ...olho, alvo: [0, 0, (m.frente + m.tras) / 2],
-    area: { x: r.left - base.left + folga, y: r.top - base.top + folga * 0.4, w: r.width - folga * 2, h: r.height - folga * 0.8 },
+    area: { x: r.left - base.left + folga, y: r.top - base.top + folga * 0.4, w: r.width - folga * 2, h: r.height - folga * 2 },
   });
   dom.posicionar(camera.pv, w, h);
   cena?.olhar(camera);
@@ -150,7 +151,9 @@ const ap = {
     som.letra(letra);
     entrada.toque(`Key${letra}`, 420, 'demo');
   },
-  controles: lista => controles.replaceChildren(...lista.map(({ texto, acao }) => el('button', { type: 'button', class: 'botao-texto', aoClick: acao }, texto))),
+  controles: lista => controles.replaceChildren(...lista.map(({ texto, resto = '', acao }) => el('button', {
+    type: 'button', class: 'botao-texto', 'aria-label': texto + resto, aoClick: acao,
+  }, texto, el('span', { class: 'resto' }, resto)))),
   familias() {
     controles.replaceChildren(el('p', { class: 'rotulo' }, 'Mesma cor, mesma rima:'), ...FAMILIAS.map(f => el('button', {
       type: 'button', class: `familia ${f.id}`, translate: 'no', 'aria-label': `Ouvir ${[...f.letras].join(', ')}, que rimam em ${f.leitura}`,
@@ -209,7 +212,7 @@ if (!guardado.fisico) detectar().then(qual => { if (qual !== fisico) trocarFisic
 // O 3D vem depois, por cima do teclado em CSS que já está funcionando. Se não vier, nada se perde.
 addEventListener('load', () => {
   const teste = document.createElement('canvas');
-  if (!globalThis.WebGL2RenderingContext || !teste.getContext('webgl2')) return;
+  if (!globalThis.WebGL2RenderingContext || !teste.getContext('webgl2')) { setTimeout(ola, 500); return; }
   teste.getContext('webgl2').getExtension('WEBGL_lose_context')?.loseContext();
   const s = el('script', { src: 'js/cena.js' });
   s.onload = async () => {
@@ -226,6 +229,7 @@ addEventListener('load', () => {
       mostrar(estadoVisor);
       enquadrarAgora();
       pedirCamera();
+      setTimeout(ola, 450);
     } catch (erro) {
       console.warn('Sem 3D, seguindo com o teclado em CSS:', erro.message);
       semCena();
@@ -233,6 +237,21 @@ addEventListener('load', () => {
   };
   document.body.append(s);
 });
+
+/** Na chegada, uma ola calada passa pelas teclas: dá para ver que elas se mexem antes de tocar em qualquer uma. */
+function ola() {
+  if (calmo || usou) return;
+  const mexer = (id, sim) => {
+    if (entrada.presas.has(id)) return; // quem manda é o dedo
+    dom.apertar(id, sim);
+    cena?.apertar(id, sim);
+  };
+  for (const t of d.teclas) {
+    const quando = (t.x + t.w / 2) / d.largura * 620 + (d.altura - t.y) * 55;
+    setTimeout(mexer, quando, t.id, true);
+    setTimeout(mexer, quando + 130, t.id, false);
+  }
+}
 
 function semCena() {
   cena = null;

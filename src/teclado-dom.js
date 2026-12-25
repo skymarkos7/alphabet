@@ -12,8 +12,12 @@ const px = v => `${+(v * S).toFixed(2)}px`;
 export function el(nome, atributos = {}, ...filhos) {
   const e = document.createElement(nome);
   for (const [k, v] of Object.entries(atributos)) {
-    if (k === 'estilo') Object.assign(e.style, v);
-    else if (k.startsWith('ao')) e.addEventListener(k.slice(2).toLowerCase(), v);
+    if (k === 'estilo') {
+      for (const [p, valor] of Object.entries(v)) {
+        if (p.startsWith('--')) e.style.setProperty(p, valor); // variáveis só entram por aqui
+        else e.style[p] = valor;
+      }
+    } else if (k.startsWith('ao')) e.addEventListener(k.slice(2).toLowerCase(), v);
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   e.append(...filhos);
@@ -107,9 +111,9 @@ export class TecladoDom {
     const zs = v => v + d.altura / 2; // z do mundo -> y do plano
     const xs = -m.lado;
     this.plano.append(caixa('sombra', xs - 0.1, zs(m.tras) + 0.3, m.largura + 0.5, m.frente - m.tras + 0.2, m.chao));
-    for (let k = 0; k <= 6; k++) {
-      const y = m.chao + (m.borda - m.chao) * k / 6;
-      this.plano.append(caixa('chassi', xs, zs(m.tras), m.largura, m.frente - m.tras, y, { background: escurecer(cores.corpo, 0.5 + k * 0.075) }));
+    for (let k = 0; k <= 14; k++) {
+      const y = m.chao + (m.borda - m.chao) * k / 14;
+      this.plano.append(caixa('chassi', xs, zs(m.tras), m.largura, m.frente - m.tras, y, { background: escurecer(cores.corpo, 0.55 + k * 0.03) }));
     }
     const poco = 0.05;
     this.plano.append(caixa('poco', -poco, zs(m.divisa) + 0.04, d.largura + poco * 2, d.altura / 2 - m.divisa + poco - 0.04, m.borda + 0.005));

@@ -6,6 +6,13 @@ import { MEDIDAS } from './medidas.js';
 
 const arquivo = letra => `song/${letra.toLowerCase()}.mp3`;
 
+const TAXA = 48000;
+const pronto = amostras => {
+  const b = new AudioBuffer({ length: amostras.length, numberOfChannels: 1, sampleRate: TAXA });
+  b.copyToChannel(amostras, 0);
+  return b;
+};
+
 export class Som {
   constructor({ voz = 0.9, clique = 0.5 } = {}) {
     this.volumes = { voz, clique };
@@ -18,8 +25,13 @@ export class Som {
 
   async preparar() {
     const Decodificador = globalThis.OfflineAudioContext;
+    if (globalThis.AudioBuffer) { // fabricados antes, para não atrasar a primeira tecla
+      const varios = opcoes => [1, 2, 3, 4, 5].map(n => pronto(amostrasDoClique(TAXA, n, opcoes)));
+      this.cliques = { desce: varios({}), sobe: varios({ sobe: true }), grave: varios({ grave: true }) };
+      this.chuva = pronto(amostrasDosPontinhos(TAXA));
+    }
     if (Decodificador && location.protocol !== 'file:') {
-      const mesa = new Decodificador(1, 1, 48000);
+      const mesa = new Decodificador(1, 1, TAXA);
       await Promise.allSettled([...ALFABETO].map(async letra => {
         const resposta = await fetch(arquivo(letra));
         if (!resposta.ok) throw new Error(`${letra}: ${resposta.status}`);
@@ -50,14 +62,6 @@ export class Som {
       this.entradaDaVoz = limpa;
       limpa.connect(this.canais.voz).connect(c.destination);
       this.canais.clique.connect(c.destination);
-      const pronto = amostras => {
-        const b = c.createBuffer(1, amostras.length, c.sampleRate);
-        b.copyToChannel(amostras, 0);
-        return b;
-      };
-      const varios = opcoes => [1, 2, 3, 4, 5].map(n => pronto(amostrasDoClique(c.sampleRate, n, opcoes)));
-      this.cliques = { desce: varios({}), sobe: varios({ sobe: true }), grave: varios({ grave: true }) };
-      this.chuva = pronto(amostrasDosPontinhos(c.sampleRate));
     }
     if (this.contexto.state !== 'running') this.contexto.resume();
   }
@@ -117,11 +121,11 @@ export class Som {
   }
 
   clique(tipo) {
-    if (this.contexto && this.volumes.clique) this.tocar(this.cliques[tipo][Math.floor(Math.random() * 5)], tipo === 'sobe' ? 0.5 : 0.8);
+    if (this.contexto && this.cliques && this.volumes.clique) this.tocar(this.cliques[tipo][Math.floor(Math.random() * 5)], tipo === 'sobe' ? 0.5 : 0.8);
   }
 
   pontinhos(quantos) {
-    if (this.contexto && this.volumes.clique && quantos > 4) this.tocar(this.chuva, Math.min(1, quantos / 260) * 0.32);
+    if (this.contexto && this.chuva && this.volumes.clique && quantos > 4) this.tocar(this.chuva, Math.min(1, quantos / 260) * 0.32);
   }
 
   tocar(buffer, volume) {

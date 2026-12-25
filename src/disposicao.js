@@ -65,7 +65,7 @@ export function montar(nome) {
 
 /** Qual disposição cabe nesta tela. `fisico` é 'abnt2' ou 'us'. */
 export function escolher(largura, altura, fisico) {
-  if (largura < 600) return 'abc';
+  if (largura < 600 || (largura < 900 && altura > largura * 1.15)) return 'abc'; // em pé, teclas grandes para o dedo
   if (altura < 540 || largura < 760) return 'letras';
   return fisico;
 }

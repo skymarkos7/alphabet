@@ -1,9 +1,9 @@
 // A cena em WebGL: o mesmo aparelho, com volume, luz e sombra. Só desenha quando algo muda.
 import {
   BackSide, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage,
-  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial,
+  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, MeshBasicMaterial,
   MeshDepthMaterial, MeshStandardMaterial, NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
-  Scene, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector3, WebGLRenderer,
+  Scene, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { TECLA, FILEIRA, centro, naFace } from './aparelho.js';
 import { corDaTecla, tintaSobre } from './cores.js';
@@ -12,6 +12,7 @@ import { LETRAS } from './letras.js';
 const PX = 176; // px do atlas por u
 const LADO = 2048;
 const FRENTE = { w: 0.74, h: 0.4 }; // área impressa na frente da tecla, em u
+const VAO = 10; // px entre desenhos do atlas, para um não vazar no outro de longe
 const DURA_VIRADA = 0.11;
 
 export class Cena {
@@ -36,7 +37,9 @@ export class Cena {
     luz.shadow.radius = 3.2;
     luz.shadow.bias = -0.0006;
     luz.shadow.normalBias = 0.018;
-    this.cena.add(luz, luz.target);
+    const rebatedor = new DirectionalLight('#e6efff', 0.95); // clareia a frente das teclas e do corpo, sem sombra própria
+    rebatedor.position.set(3, 5, 16);
+    this.cena.add(luz, luz.target, rebatedor);
   }
 
   montar(d, m) {
@@ -51,12 +54,13 @@ export class Cena {
     this.altaAlvo = new Float32Array(n);
     this.curso = { value: new Float32Array(n) };
     const g = this.grupo = new Group();
-    g.add(this.teclas(), ...this.gabinete(), this.pontinhos(), ...this.mesa());
+    g.add(...this.teclas(), ...this.gabinete(), this.pontinhos(), ...this.mesa());
     if (m.cheio) g.add(this.cabo());
     this.cena.add(g);
     const c = this.luz.shadow.camera;
     const raio = Math.max(m.largura, m.frente - m.tras) / 2 + 1.6;
-    Object.assign(c, { left: -raio, right: raio, top: raio, bottom: -raio, near: 2, far: 40 });
+    const cabo = m.cheio ? 3.5 : 0; // a sombra acompanha o cabo para a direita
+    Object.assign(c, { left: -raio - cabo, right: raio, top: raio + cabo, bottom: -raio, near: 2, far: 46 });
     c.updateProjectionMatrix();
     const meio = (m.frente + m.tras) / 2;
     this.luz.position.set(-8, 15, meio - 6.5);
@@ -81,8 +85,11 @@ export class Cena {
     const { textura, retangulos, frentes } = desenharAtlas(d, cores);
     textura.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     this.atlas = textura;
-    const malha = new Malha();
-    d.teclas.forEach((t, i) => malha.tampa(t, i, centro(d, t), new Color(corDaTecla(t, cores, LETRAS)), retangulos[i], frentes[i]));
+    const tampas = new Malha(), hastes = new Malha();
+    d.teclas.forEach((t, i) => {
+      tampas.tampa(t, i, centro(d, t), new Color(corDaTecla(t, cores, LETRAS)), retangulos[i], frentes[i]);
+      hastes.haste(i, centro(d, t));
+    });
     const uniformes = { uCurso: this.curso, uAtlas: { value: textura } };
     const plastico = new MeshStandardMaterial({ vertexColors: true, roughness: 0.56 });
     const cabecalho = `#include <common>\nattribute float aTecla;\nuniform float uCurso[${d.teclas.length}];`;
@@ -90,19 +97,20 @@ export class Cena {
     plastico.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniformes);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', `${cabecalho}\nattribute vec4 aFace;\nattribute vec4 aFrente;\nattribute float aAlto;\nvarying vec4 vFace;\nvarying vec4 vFrente;\nvarying float vAlto;\nvarying vec3 vLado;`)
-        .replace('#include <begin_vertex>', `${desce}\nvFace = aFace; vFrente = aFrente; vAlto = aAlto; vLado = normal;`);
+        .replace('#include <common>', `${cabecalho}\nattribute vec4 aFace;\nattribute vec4 aFrente;\nattribute float aAlto;\nvarying vec4 vFace;\nvarying vec4 vFrente;\nvarying float vAlto;\nvarying float vFundo;\nvarying vec3 vLado;`)
+        .replace('#include <begin_vertex>', `${desce}\nvFace = aFace; vFrente = aFrente; vAlto = aAlto; vLado = normal;\nvFundo = clamp(uCurso[int(aTecla + 0.5)] / ${TECLA.curso}, 0.0, 1.0);`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nvarying vec4 vFace;\nvarying vec4 vFrente;\nvarying float vAlto;\nvarying vec3 vLado;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nvarying vec4 vFace;\nvarying vec4 vFrente;\nvarying float vAlto;\nvarying float vFundo;\nvarying vec3 vLado;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.05;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec4 cima = texture2D(uAtlas, vFace.xy);
           cima *= vFrente.x < -0.5 ? 1.0 : smoothstep(0.45, 0.75, vLado.y);
           diffuseColor.rgb = diffuseColor.rgb * (1.0 - cima.a) + cima.rgb;
-          vec2 dentro = step(vec2(0.0), vFace.zw) * step(vFace.zw, vec2(1.0));
+          vec2 dentro = smoothstep(0.0, 0.05, vFace.zw) * (1.0 - smoothstep(0.95, 1.0, vFace.zw));
           vec4 frente = texture2D(uAtlas, vFrente.xy + clamp(vFace.zw, 0.0, 1.0) * vec2(${(FRENTE.w * PX / LADO).toFixed(5)}, ${(FRENTE.h * PX / LADO).toFixed(5)}));
           frente *= step(0.0, vFrente.x) * dentro.x * dentro.y * smoothstep(0.5, 0.8, vLado.z);
           diffuseColor.rgb = diffuseColor.rgb * (1.0 - frente.a) + frente.rgb;
-          diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(-0.05, 0.62, vAlto));`);
+          diffuseColor.rgb *= mix(0.46, 1.0, smoothstep(-0.05, 0.62, vAlto)) * (1.0 - 0.17 * vFundo); // no fundo do poço chega menos luz`);
     };
     const sombra = new MeshDepthMaterial();
     sombra.onBeforeCompile = s => {
@@ -111,16 +119,20 @@ export class Cena {
     };
     plastico.customProgramCacheKey = () => `tampa${d.teclas.length}`;
     sombra.customProgramCacheKey = () => `sombra${d.teclas.length}`;
-    const mesh = new Mesh(malha.geometria(), plastico);
-    mesh.customDepthMaterial = sombra;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    return mesh;
+    const pecas = [tampas, hastes].map(malha => {
+      const mesh = new Mesh(malha.geometria(), plastico);
+      mesh.customDepthMaterial = sombra;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      return mesh;
+    });
+    this.hastes = pecas[1];
+    return pecas;
   }
 
   gabinete() {
     const { d, m, cores } = this;
-    const esmalte = new MeshStandardMaterial({ color: cores.corpo, roughness: 0.36 });
+    const esmalte = new MeshStandardMaterial({ color: cores.corpo, roughness: 0.36, emissive: cores.corpo, emissiveIntensity: 0.2 });
     const pecas = [];
     const por = (geometria, material, { projeta = true, recebe = true } = {}) => {
       const mesh = new Mesh(geometria, material);
@@ -170,8 +182,8 @@ export class Cena {
       for (const b of m.botoes) {
         const giro = this.giros[b.id] = new Group();
         giro.position.set(b.x, m.botaoB, 0);
-        const corpo = new Mesh(new ExtrudeGeometry(serrilhado(0.4, 28), { depth: 0.26, bevelThickness: 0.06, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 3 }), new MeshStandardMaterial({ color: cores.giz, roughness: 0.48 }));
-        const marca = new Mesh(new ExtrudeGeometry(arredondado(new Shape(), -0.035, 0.08, 0.035, 0.33, 0.03), { depth: 0.012, bevelEnabled: false }).translate(0, 0, 0.32), new MeshStandardMaterial({ color: cores['f-eh'], roughness: 0.5 }));
+        const corpo = new Mesh(botaoTorneado(), new MeshStandardMaterial({ color: cores.giz, roughness: 0.48 }));
+        const marca = new Mesh(new ExtrudeGeometry(arredondado(new Shape(), -0.035, 0.08, 0.035, 0.33, 0.03), { depth: 0.03, bevelEnabled: false }).translate(0, 0, 0.29), new MeshStandardMaterial({ color: cores['f-eh'], roughness: 0.5 }));
         corpo.castShadow = corpo.receiveShadow = true;
         giro.add(corpo, marca);
         face.add(giro);
@@ -263,7 +275,7 @@ export class Cena {
       const a = i / 14 * Math.PI / 2;
       pontos.push(new Vector3(x0 + 0.9 * (1 - Math.cos(a)), y0, m.tras + 0.1 - 1.15 * Math.sin(a)));
     }
-    const voltas = 46, passos = 12, r = 0.17;
+    const voltas = 110, passos = 12, r = 0.17; // comprido o bastante para sair da tela em monitor largo
     for (let i = 0; i <= voltas * passos; i++) {
       const f = i / passos, a = f * Math.PI * 2;
       const abre = Math.min(1, f / 1.4);
@@ -351,6 +363,7 @@ export class Cena {
   /** Mola das teclas: desce seca até bater no fundo e volta passando um pouco do ponto. */
   mover(dt) {
     let mexendo = false;
+    this.hastes.visible = this.alta.some(Boolean) || this.altaAlvo.some(Boolean); // só dá para ver com a tecla levantada
     const passos = Math.ceil(dt * 600), h = dt / passos;
     for (let i = 0; i < this.pos.length; i++) {
       const alvo = this.alvo[i];
@@ -403,16 +416,20 @@ function poligono(pontos, raios) {
   return f;
 }
 
-function serrilhado(r, dentes) {
-  const f = new Shape();
-  const n = dentes * 6;
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2;
-    const raio = r + 0.014 * Math.cos(a * dentes);
-    f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * raio, Math.sin(a) * raio);
+/** Botão giratório torneado: saia serrilhada e topo levemente fundo. */
+function botaoTorneado() {
+  const perfil = [[0.4, 0], [0.396, 0.03], [0.37, 0.265], [0.36, 0.3], [0.336, 0.318], [0.308, 0.314], [0.272, 0.298], [0.18, 0.289], [0, 0.286]];
+  const g = new LatheGeometry(perfil.map(p => new Vector2(...p)), 168);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+    if (r < 0.355) continue;
+    const k = 1 + 0.036 * Math.cos(Math.atan2(z, x) * 28);
+    p.setX(i, x * k);
+    p.setZ(i, z * k);
   }
-  f.closePath();
-  return f;
+  g.computeVertexNormals();
+  return g.rotateX(Math.PI / 2);
 }
 
 /** Contorno de um polígono de cantos retos, recuado por lado e com cantos redondos. Sempre o mesmo número de pontos. */
@@ -477,7 +494,7 @@ class Malha {
     const borda = aneis.at(-1);
     for (const f of [0.14, 0.34, 0.56, 0.78]) aneis.push(borda.map(([x, , z]) => { const nx = x + (eixo[0] - x) * f, nz = z + (eixo[1] - z) * f; return [nx, topo(nx, nz), nz]; }));
 
-    const face = (x, y, z) => [ret.x + (x / t.w + 0.5) * ret.w, ret.y + (z / t.h + 0.5) * ret.h, x / FRENTE.w + 0.5, (0.47 - y) / FRENTE.h];
+    const face = (x, y, z) => [ret.x + (x / t.w + 0.5) * ret.w, ret.y + (z / t.h + 0.5) * ret.h, x / FRENTE.w + 0.5, (H - 0.05 - y) / FRENTE.h];
     const por = (x, y, z) => this.ponto(cx + x, TECLA.base + y, cz + z, cor, i, face(x, y, z), retFrente, y / H);
     const primeiro = aneis.map(anel => anel.map(p => por(...p))[0]);
     const n = borda.length;
@@ -493,8 +510,9 @@ class Malha {
     for (let k = 0; k < n; k++) this.idx.push(u + k, meio, u + (k + 1) % n);
 
     if (t.letra === 'F' || t.letra === 'J') this.bloco(cx, TECLA.base + topo(0, 0.2) + 0.012, cz + 0.2, 0.13, 0.03, 0.022, cor, i, 1); // marca de tato
-    this.bloco(cx, 0.02, cz, 0.19, 0.5, 0.19, new Color('#0e1312'), i, 1); // haste, aparece quando a tecla levanta
   }
+
+  haste(i, [cx, cz]) { this.bloco(cx, 0.02, cz, 0.19, 0.5, 0.19, new Color('#0e1312'), i, 1); }
 
   bloco(cx, cy, cz, a, b, c, cor, tecla, alto) {
     const lados = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]], [[0, 1, 0], [0, 0, -1], [-1, 0, 0]]];
@@ -540,9 +558,9 @@ function desenharAtlas(d, cores) {
   const [canvas, g] = tela2d(LADO, LADO);
   let x = 8, y = 8, linha = 0;
   const lugar = (w, h) => {
-    if (x + w > LADO - 4) { x = 8; y += linha + 4; linha = 0; }
+    if (x + w > LADO - 4) { x = 8; y += linha + VAO; linha = 0; }
     const p = { x, y };
-    x += w + 4;
+    x += w + VAO;
     linha = Math.max(linha, h);
     return p;
   };
@@ -562,10 +580,10 @@ function desenharAtlas(d, cores) {
     const p = lugar(w, h);
     g.fillStyle = tintaSobre(corDaTecla(t, cores, LETRAS), cores);
     g.globalAlpha = 0.86;
-    g.font = `700 ${PX * 0.21}px Placa, sans-serif`;
+    g.font = `700 ${PX * 0.185}px Placa, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
-    g.fillText(LETRAS[t.letra].leitura, p.x + w / 2, p.y + h * 0.66);
+    g.fillText(LETRAS[t.letra].leitura, p.x + w / 2, p.y + h * 0.47);
     g.globalAlpha = 1;
     return [p.x / LADO, p.y / LADO, 0, 0];
   });
@@ -670,7 +688,20 @@ function gravar(m, cores) {
   g.fillStyle = cores.giz;
   g.textAlign = 'center';
   g.font = `700 ${0.26 * k}px Placa, sans-serif`;
-  for (const b of m.botoes) g.fillText(b.id, (b.x - m.painelX + 1.5) * k, (1.2 - m.botaoB + 0.78) * k);
+  g.strokeStyle = cores.giz;
+  g.lineCap = 'round';
+  for (const b of m.botoes) {
+    const x = (b.x - m.painelX + 1.5) * k, y = (1.2 - m.botaoB) * k;
+    g.fillText(b.id, x, y + 0.8 * k);
+    for (let i = 0; i <= 10; i++) { // escala de 0 a 10
+      const a = (i / 10 - 0.5) * 4.712, ate = i % 5 ? 0.53 : 0.565;
+      g.lineWidth = (i % 5 ? 0.02 : 0.03) * k;
+      g.beginPath();
+      g.moveTo(x + Math.sin(a) * 0.49 * k, y - Math.cos(a) * 0.49 * k);
+      g.lineTo(x + Math.sin(a) * ate * k, y - Math.cos(a) * ate * k);
+      g.stroke();
+    }
+  }
   g.font = `700 ${0.42 * k}px Placa, sans-serif`;
   g.fillText('alphabet', 1.5 * k, 2.12 * k);
   const t = texturaDe(c);
@@ -689,7 +720,7 @@ function estudio(renderer, cores) {
     cena.add(p);
   };
   cena.add(new Mesh(new SphereGeometry(50, 24, 12), new MeshBasicMaterial({ color: '#a9a498', side: BackSide })));
-  placa(cores.mesa, 0.7, 90, 90, 0, -9, 0.01);
+  placa('#f3cf86', 0.6, 90, 90, 0, -9, 0.01); // a mesa, menos amarela que a de verdade para não sujar o verde
   placa('#ffffff', 7, 24, 13, -13, 19, -13);
   placa('#ffeccd', 2.4, 10, 16, 21, 11, 4);
   placa('#e6efff', 1.5, 30, 7, 0, 17, 19);

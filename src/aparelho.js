@@ -1,7 +1,7 @@
 // Medidas do aparelho (em u). A cena 3D e a versão em CSS usam os mesmos números, por isso uma encaixa sobre a outra.
 import { FORMATOS } from './visor.js';
 
-export const TECLA = { base: 0.24, curso: 0.2, folga: 0.05 };
+export const TECLA = { base: 0.24, curso: 0.23, folga: 0.05 };
 // altura do topo e inclinação de cada fileira: a mão encontra um vale na fileira do meio
 export const FILEIRA = [
   { topo: 0.94, inclina: 0.17 },
