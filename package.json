@@ -1,0 +1,14 @@
+{
+  "name": "alphabet",
+  "private": true,
+  "type": "module",
+  "description": "Um teclado que fala as letras em inglês",
+  "scripts": {
+    "build": "node montar.mjs",
+    "test": "node --test \"testes/*.test.mjs\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
