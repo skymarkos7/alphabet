@@ -2,6 +2,18 @@
 
 Um teclado que fala. Aperte uma letra, no notebook ou na tela, e ouça o nome dela em inglês.
 
+![Teclado em 3D com as teclas coloridas pelo som de cada letra, um visor de pontinhos mostrando a palavra HELLO e uma régua de madeira no lugar da barra de espaço](docs/tela.jpg)
+
+## Por que ele existe
+
+Enquanto estudava inglês, decidi entender a menor partícula da língua: a letra isolada, e qual o som que ela emite. Este teclado surgiu como parte desse estudo.
+
+De tempos em tempos, quando surgem novas tecnologias, eu gosto de voltar aqui e tentar aplicar nele o que aprendi. A [versão 1.0](https://github.com/skymarkos7/alphabet/tree/1.0), de outubro de 2023, continua guardada.
+
+Marcos Lourenço de Souza
+
+## O que dá para fazer
+
 - **Livre:** digita e ouve. O visor mostra a letra, como se fala e a palavra que está se formando. Enter fala a palavra inteira.
 - **Soletrar:** aparece uma figura, você soletra ouvindo cada letra.
 - **Ditado:** toca uma letra, você aperta a que ouviu. As que você erra voltam mais e, no fim da rodada, são as teclas que ficam levantadas.
