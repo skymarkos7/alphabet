@@ -1,69 +1,57 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Alfabeto em Inglês</title>
-    <style>
-        
-     
-
-        .letter {
-            display: inline-block;
-            padding: 10px;
-            margin: 5px;
-            font-size: 24px;
-            cursor: pointer;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            transition: background-color 0.3s, transform 0.2s;
-        }
-
-        .letter:hover {
-            background-color: #eee;
-        }
-
-        .letter:active {
-            transform: scale(0.95);
-        }
-    
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>alphabet: o teclado que fala inglês</title>
+  <meta name="description" content="Digite no seu teclado e ouça o nome de cada letra em inglês. Para treinar o alfabeto, soletrar palavras e fazer ditado.">
+  <meta name="theme-color" content="#f2b21d">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-    <div id="alphabet" class="notranslate" translate="no">
-        <div class="letter" onclick="playSound('a')">A</div>
-        <div class="letter" onclick="playSound('b')">B</div>
-        <div class="letter" onclick="playSound('c')">C</div>
-        <div class="letter" onclick="playSound('d')">D</div>
-        <div class="letter" onclick="playSound('e')">E</div>
-        <div class="letter" onclick="playSound('f')">F</div>
-        <div class="letter" onclick="playSound('g')">G</div>
-        <div class="letter" onclick="playSound('h')">H</div>
-        <div class="letter" onclick="playSound('i')">I</div>
-        <div class="letter" onclick="playSound('j')">J</div>
-        <div class="letter" onclick="playSound('k')">K</div>
-        <div class="letter" onclick="playSound('l')">L</div>
-        <div class="letter" onclick="playSound('m')">M</div>
-        <div class="letter" onclick="playSound('n')">N</div>
-        <div class="letter" onclick="playSound('o')">O</div>
-        <div class="letter" onclick="playSound('p')">P</div>
-        <div class="letter" onclick="playSound('q')">Q</div>
-        <div class="letter" onclick="playSound('r')">R</div>
-        <div class="letter" onclick="playSound('s')">S</div>
-        <div class="letter" onclick="playSound('t')">T</div>
-        <div class="letter" onclick="playSound('u')">U</div>
-        <div class="letter" onclick="playSound('v')">V</div>
-        <div class="letter" onclick="playSound('w')">W</div>
-        <div class="letter" onclick="playSound('x')">X</div>
-        <div class="letter" onclick="playSound('y')">Y</div>
-        <div class="letter" onclick="playSound('z')">Z</div>
-    </div>
+  <div class="mesa">
+    <canvas class="cena" aria-hidden="true"></canvas>
 
-    <script>
-        function playSound(letter) {
-            const audio = new Audio(`song/${letter}.mp3`);
-            audio.play();
-        }
-    </script>
+    <header class="topo">
+      <h1 translate="no">alphabet</h1>
+      <nav class="modos" aria-label="Modo de estudo">
+        <button type="button" data-modo="livre" aria-pressed="true">Livre</button>
+        <button type="button" data-modo="soletrar" aria-pressed="false">Soletrar</button>
+        <button type="button" data-modo="ditado" aria-pressed="false">Ditado</button>
+      </nav>
+      <details class="ajustes">
+        <summary>Ajustes</summary>
+        <div class="folha">
+          <fieldset class="fisico">
+            <legend>Seu teclado</legend>
+            <label><input type="radio" name="fisico" value="abnt2"> ABNT2</label>
+            <label><input type="radio" name="fisico" value="us"> US</label>
+          </fieldset>
+          <label class="deslize">Voz <input type="range" min="0" max="100" data-volume="voz"></label>
+          <label class="deslize">Clique <input type="range" min="0" max="100" data-volume="clique"></label>
+        </div>
+      </details>
+    </header>
+
+    <main class="palco" translate="no">
+      <div class="mundo notranslate"></div>
+    </main>
+
+    <section class="painel" aria-label="Estudo">
+      <p class="recado"></p>
+      <div class="controles"></div>
+    </section>
+
+    <noscript>
+      <div class="sem-js">
+        <p>Sem JavaScript o teclado não se mexe, mas as 26 gravações continuam aqui. Toque numa letra para ouvir o nome dela em inglês.</p>
+        <ul translate="no">
+          <li><a class="ei" href="song/a.mp3">A <small>êi</small></a></li><li><a class="ii" href="song/b.mp3">B <small>bi</small></a></li><li><a class="ii" href="song/c.mp3">C <small>ci</small></a></li><li><a class="ii" href="song/d.mp3">D <small>di</small></a></li><li><a class="ii" href="song/e.mp3">E <small>i</small></a></li><li><a class="eh" href="song/f.mp3">F <small>éf</small></a></li><li><a class="ii" href="song/g.mp3">G <small>dji</small></a></li><li><a class="ei" href="song/h.mp3">H <small>êitch</small></a></li><li><a class="ai" href="song/i.mp3">I <small>ai</small></a></li><li><a class="ei" href="song/j.mp3">J <small>djêi</small></a></li><li><a class="ei" href="song/k.mp3">K <small>kêi</small></a></li><li><a class="eh" href="song/l.mp3">L <small>él</small></a></li><li><a class="eh" href="song/m.mp3">M <small>ém</small></a></li><li><a class="eh" href="song/n.mp3">N <small>én</small></a></li><li><a class="ou" href="song/o.mp3">O <small>ôu</small></a></li><li><a class="ii" href="song/p.mp3">P <small>pi</small></a></li><li><a class="iu" href="song/q.mp3">Q <small>kiú</small></a></li><li><a class="ar" href="song/r.mp3">R <small>ar</small></a></li><li><a class="eh" href="song/s.mp3">S <small>és</small></a></li><li><a class="ii" href="song/t.mp3">T <small>ti</small></a></li><li><a class="iu" href="song/u.mp3">U <small>iú</small></a></li><li><a class="ii" href="song/v.mp3">V <small>vi</small></a></li><li><a class="iu" href="song/w.mp3">W <small>dâbliu</small></a></li><li><a class="eh" href="song/x.mp3">X <small>éks</small></a></li><li><a class="ai" href="song/y.mp3">Y <small>uái</small></a></li><li><a class="ii" href="song/z.mp3">Z <small>zi</small></a></li>
+        </ul>
+      </div>
+    </noscript>
+  </div>
+  <script src="js/teclado.js" defer></script>
 </body>
 </html>

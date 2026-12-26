@@ -1,7 +1,7 @@
 on: 
   push:
     branches:
-      - main
+      - master
 name: 🚀 Deploy website on push
 jobs:
   web-deploy:
@@ -17,4 +17,4 @@ jobs:
         server: ${{ secrets.FTP_HOST }}
         username: ${{ secrets.FTP_USER }}
         password: ${{ secrets.FTP_PASSWORD }}
-        # server-dir: original//
+        # server-dir: original///
